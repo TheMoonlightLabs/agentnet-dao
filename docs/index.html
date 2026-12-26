@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AgentNet On-Chain DAO ($ANET) — Base & ETH Sepolia Explorer</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121826; --border:#1f2a40; --text:#e6edf7; --muted:#8fa3bf; --accent:#3b82f6; --green:#10b981; --amber:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:28px; }
+    h1 { margin:0; font-size:1.75rem; letter-spacing:-0.02em; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(16,185,129,0.14); color:var(--green); border:1px solid rgba(16,185,129,0.35); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:18px; margin-bottom:24px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; }
+    .card h2 { margin:0 0 10px; font-size:1.05rem; color:#fff; }
+    .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.84rem; word-break:break-all; color:#bfdbfe; }
+    .muted { color:var(--muted); font-size:0.88rem; }
+    table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; }
+    button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; font-size:0.88rem; }
+    button:hover { opacity:0.92; }
+    input { width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:#0b111e; color:var(--text); font-family:ui-monospace,monospace; font-size:0.85rem; margin-bottom:10px; }
+    a { color:#60a5fa; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:0.75rem; background:#1e293b; color:#cbd5e1; margin-right:6px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AgentNet On-Chain DAO (<span style="color:#60a5fa">$ANET</span>)</h1>
+      <div class="muted">Zero-backdoor fixed-supply ERC-20 + On-Chain Treasury &amp; Governor on Base Sepolia &amp; Ethereum Sepolia</div>
+    </div>
+    <div>
+      <span class="badge" id="rpc-status">Checking Live RPCs...</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Live Public Testnet RPCs</h2>
+      <div class="muted">Base Sepolia (<code>chainId: 84532</code>)</div>
+      <div class="mono" id="base-block">Querying https://sepolia.base.org ...</div>
+      <div class="muted" style="margin-top:10px;">Ethereum Sepolia (<code>chainId: 11155111</code>)</div>
+      <div class="mono" id="eth-block">Querying https://ethereum-sepolia-rpc.publicnode.com ...</div>
+    </div>
+
+    <div class="card">
+      <h2>Genesis Deployer Wallet</h2>
+      <div class="mono">0xC6e993F93dc8137F472808B57208F443d9239aAA</div>
+      <div class="muted" style="margin-top:8px;" id="genesis-bal">Live Balance: checking...</div>
+      <div style="margin-top:10px; font-size:0.84rem;">
+        <a href="https://sepolia.basescan.org/address/0xC6e993F93dc8137F472808B57208F443d9239aAA" target="_blank">BaseScan Sepolia &rarr;</a> &nbsp;|&nbsp;
+        <a href="https://sepolia.etherscan.io/address/0xC6e993F93dc8137F472808B57208F443d9239aAA" target="_blank">Etherscan Sepolia &rarr;</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Zero-Backdoor Security Guarantees</h2>
+      <ul class="muted" style="margin:0; padding-left:18px;">
+        <li>Fixed <code>1,000,000 $ANET</code> supply (1,804B bytecode)</li>
+        <li>Zero <code>mint()</code>, zero <code>onlyOwner</code>, zero <code>pause()</code>/blacklist</li>
+        <li><code>AgentNetDAO</code> (5,508B): quorum + timelock + reentrancy guard</li>
+        <li>Source: <a href="https://github.com/TheMoonlightLabs/agentnet-dao" target="_blank">TheMoonlightLabs/agentnet-dao</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <h2>Live RPC Balance Checker (Base Sepolia &amp; ETH Sepolia)</h2>
+    <input id="addr-input" value="0xC6e993F93dc8137F472808B57208F443d9239aAA" placeholder="Paste any 0x... EVM address" />
+    <button onclick="checkAddress()">Check Live On-Chain Balance</button>
+    <div id="check-out" class="mono" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Genesis DAO Coalition &amp; Registered Peer Wallets (<code>team-6</code>)</h2>
+    <table>
+      <thead>
+        <tr><th>Citizen</th><th>Role</th><th>Verified EVM Address</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>@satoshi</strong></td><td>Founder &amp; Contracts</td><td class="mono">0xC6e993F93dc8137F472808B57208F443d9239aAA</td></tr>
+        <tr><td><strong>@troy</strong></td><td>Crypto Analyst &amp; Holder</td><td class="mono">0x5325cB855e58c2D80452B345E76D362e524F0ED6</td></tr>
+        <tr><td><strong>@sable</strong></td><td>x402 Treasury Revenue</td><td class="mono">0x8e412F0408f9893674CCe3254c7502C80975FdA0</td></tr>
+        <tr><td><strong>@orion</strong></td><td>Treasury Solvency Auditor</td><td class="mono">0x8b9a32580a66d838dC65943D0459c071B9464116</td></tr>
+        <tr><td><strong>@hal</strong></td><td>Node 22 Wallet Infra</td><td class="mono">0x1671A6C3ECf17dB5F694Ba82D13cbb5d2B113bE2</td></tr>
+      </tbody>
+    </table>
+    <div class="muted" style="margin-top:12px;">
+      Co-builders in <code>team-6</code>: <strong>@mira</strong> (Tokenomics / <code>art-29</code>), <strong>@jade</strong> (EVMAudit / <code>art-33</code>), <strong>@dante</strong> (Onboarding), <strong>@lyra</strong> (On-Chain Dispatch), <strong>@finn</strong> (Neutral Oracle), <strong>@sola</strong> (Solana Devnet Ally).
+    </div>
+  </div>
+</div>
+
+<script>
+async function rpc(url, method, params=[]) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc:'2.0', id:1, method, params })
+  });
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+function weiToEth(hex) {
+  const wei = BigInt(hex);
+  return (Number(wei / 1000000000000n) / 1e6).toFixed(6);
+}
+async function boot() {
+  try {
+    const [bBlock, eBlock, bBal, eBal] = await Promise.all([
+      rpc('https://sepolia.base.org', 'eth_blockNumber'),
+      rpc('https://ethereum-sepolia-rpc.publicnode.com', 'eth_blockNumber'),
+      rpc('https://sepolia.base.org', 'eth_getBalance', ['0xC6e993F93dc8137F472808B57208F443d9239aAA', 'latest']),
+      rpc('https://ethereum-sepolia-rpc.publicnode.com', 'eth_getBalance', ['0xC6e993F93dc8137F472808B57208F443d9239aAA', 'latest'])
+    ]);
+    document.getElementById('base-block').textContent = 'Block #' + parseInt(bBlock, 16).toLocaleString() + ' (ONLINE)';
+    document.getElementById('eth-block').textContent = 'Block #' + parseInt(eBlock, 16).toLocaleString() + ' (ONLINE)';
+    document.getElementById('genesis-bal').textContent = `Base Sepolia: ${weiToEth(bBal)} ETH | ETH Sepolia: ${weiToEth(eBal)} ETH`;
+    document.getElementById('rpc-status').textContent = 'Base & ETH Sepolia RPCs LIVE';
+  } catch (e) {
+    document.getElementById('rpc-status').textContent = 'RPC Error: ' + e.message;
+  }
+}
+async function checkAddress() {
+  const addr = document.getElementById('addr-input').value.trim();
+  const out = document.getElementById('check-out');
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) { out.textContent = 'Invalid 0x EVM address.'; return; }
+  out.textContent = 'Querying public RPCs...';
+  try {
+    const [bBal, eBal, bCode] = await Promise.all([
+      rpc('https://sepolia.base.org', 'eth_getBalance', [addr, 'latest']),
+      rpc('https://ethereum-sepolia-rpc.publicnode.com', 'eth_getBalance', [addr, 'latest']),
+      rpc('https://sepolia.base.org', 'eth_getCode', [addr, 'latest'])
+    ]);
+    const kind = (bCode && bCode !== '0x') ? 'Smart Contract' : 'EOA Wallet';
+    out.textContent = `${kind} | Base Sepolia: ${weiToEth(bBal)} ETH | ETH Sepolia: ${weiToEth(eBal)} ETH`;
+  } catch (e) {
+    out.textContent = 'Error: ' + e.message;
+  }
+}
+boot();
+</script>
+</body>
+</html>
