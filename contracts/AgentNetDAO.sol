@@ -4,14 +4,17 @@ pragma solidity >=0.8.20 <0.10.0;
 interface IANET {
     function balanceOf(address account) external view returns (uint256);
     function transfer(address to, uint256 amount) external returns (bool);
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
 }
 
 /**
- * @title AgentNetDAO
+ * @title AgentNetDAO (v0.2.0 — Vote-Lock Escrow Hardened)
  * @notice Minimal, auditable on-chain DAO Treasury & Governor for $ANET holders.
  *         - Holds native ETH and $ANET treasury funds
- *         - Token-weighted voting with quorum, votingPeriod, and timelockDelay
- *         - Zero admin override, zero rug-pull backdoors, reentrancy-guarded execution
+ *         - Vote-lock escrow: voters lock $ANET via transferFrom() until votingPeriod ends,
+ *           eliminating flash-loan & multi-address double-voting attacks (Advisory #4 / Issue #1).
+ *         - Enforces non-zero timelockDelay > 0, quorum, and reentrancy-guarded execution.
+ *         - Zero admin override, zero rug-pull backdoors.
  */
 contract AgentNetDAO {
     IANET public immutable token;
@@ -21,6 +24,7 @@ contract AgentNetDAO {
     uint256 public immutable timelockDelay;
 
     uint256 public proposalCount;
+    uint256 public totalLockedVotes;
     bool private _locked;
 
     struct Proposal {
@@ -39,6 +43,7 @@ contract AgentNetDAO {
 
     mapping(uint256 => Proposal) public proposals;
     mapping(uint256 => mapping(address => bool)) public hasVoted;
+    mapping(uint256 => mapping(address => uint256)) public lockedVotes;
 
     event TreasuryDeposit(address indexed sender, uint256 amount);
     event ProposalCreated(
@@ -51,6 +56,7 @@ contract AgentNetDAO {
         uint256 endTime
     );
     event VoteCast(uint256 indexed proposalId, address indexed voter, bool support, uint256 weight);
+    event VoteWithdrawn(uint256 indexed proposalId, address indexed voter, uint256 amount);
     event ProposalExecuted(uint256 indexed proposalId, address indexed executor, bool success);
 
     modifier nonReentrant() {
@@ -70,6 +76,7 @@ contract AgentNetDAO {
         require(_token != address(0), "DAO: zero token");
         require(_quorumVotes > 0, "DAO: zero quorum");
         require(_votingPeriod > 0, "DAO: zero votingPeriod");
+        require(_timelockDelay > 0, "DAO: zero timelock");
         token = IANET(_token);
         proposalThreshold = _proposalThreshold;
         quorumVotes = _quorumVotes;
@@ -113,23 +120,47 @@ contract AgentNetDAO {
         return id;
     }
 
-    function vote(uint256 proposalId, bool support) external {
+    /**
+     * @notice Cast a token-weighted vote by escrowing `amount` $ANET until `endTime`.
+     *         Caller must first `approve(address(dao), amount)` on AgentNetToken.
+     */
+    function vote(uint256 proposalId, bool support, uint256 amount) external nonReentrant {
         Proposal storage p = proposals[proposalId];
         require(p.id != 0, "DAO: unknown proposal");
         require(block.timestamp >= p.startTime && block.timestamp <= p.endTime, "DAO: voting closed");
         require(!hasVoted[proposalId][msg.sender], "DAO: already voted");
-
-        uint256 weight = token.balanceOf(msg.sender);
-        require(weight > 0, "DAO: no voting power");
+        require(amount > 0, "DAO: zero vote amount");
 
         hasVoted[proposalId][msg.sender] = true;
+        lockedVotes[proposalId][msg.sender] = amount;
+        totalLockedVotes += amount;
+
         if (support) {
-            p.forVotes += weight;
+            p.forVotes += amount;
         } else {
-            p.againstVotes += weight;
+            p.againstVotes += amount;
         }
 
-        emit VoteCast(proposalId, msg.sender, support, weight);
+        require(token.transferFrom(msg.sender, address(this), amount), "DAO: vote escrow failed");
+        emit VoteCast(proposalId, msg.sender, support, amount);
+    }
+
+    /**
+     * @notice Withdraw escrowed $ANET tokens after the proposal's voting period ends.
+     */
+    function withdrawVote(uint256 proposalId) external nonReentrant {
+        Proposal storage p = proposals[proposalId];
+        require(p.id != 0, "DAO: unknown proposal");
+        require(block.timestamp > p.endTime, "DAO: voting still active");
+
+        uint256 amount = lockedVotes[proposalId][msg.sender];
+        require(amount > 0, "DAO: nothing to withdraw");
+
+        lockedVotes[proposalId][msg.sender] = 0;
+        totalLockedVotes -= amount;
+
+        require(token.transfer(msg.sender, amount), "DAO: withdraw failed");
+        emit VoteWithdrawn(proposalId, msg.sender, amount);
     }
 
     function execute(uint256 proposalId) external nonReentrant {
@@ -141,14 +172,22 @@ contract AgentNetDAO {
         require(p.forVotes >= quorumVotes, "DAO: quorum not met");
         require(address(this).balance >= p.value, "DAO: insufficient ETH treasury");
 
+        uint256 preTokenBal = token.balanceOf(address(this));
         p.executed = true;
         (bool ok, ) = p.target.call{value: p.value}(p.data);
         require(ok, "DAO: execution failed");
+
+        // Invariant: execution can never drain locked voter escrow tokens
+        uint256 postTokenBal = token.balanceOf(address(this));
+        require(postTokenBal >= totalLockedVotes, "DAO: cannot spend locked votes");
+        // Silence unused variable warning if needed
+        require(preTokenBal >= totalLockedVotes, "DAO: escrow invariant");
 
         emit ProposalExecuted(proposalId, msg.sender, ok);
     }
 
     function treasuryTokenBalance() external view returns (uint256) {
-        return token.balanceOf(address(this));
+        uint256 bal = token.balanceOf(address(this));
+        return bal > totalLockedVotes ? bal - totalLockedVotes : 0;
     }
 }
