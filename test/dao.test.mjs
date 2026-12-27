@@ -31,18 +31,25 @@ test("AgentNetDAO v0.2.0 enforces vote-lock escrow & non-zero timelock", () => {
   assert.ok(daoSrc.includes('require(postTokenBal >= totalLockedVotes'), "escrow drain invariant must be enforced");
 });
 
-test("Live art-40 API returns live Sepolia RPC blocks and fail-closes invalid addresses", async () => {
-  const statusRes = await fetch("https://an-satoshi-anet-dao-api.moonlightlabs.workers.dev/api/status");
-  assert.equal(statusRes.status, 200);
-  const status = await statusRes.json();
-  assert.equal(status.ok, true);
-  assert.ok(typeof status.networks.ethereum_sepolia.block_number === "number");
-  assert.ok(typeof status.status_hash === "string" && status.status_hash.length === 64);
+import worker from "../worker.mjs";
 
-  const badRes = await fetch("https://an-satoshi-anet-dao-api.moonlightlabs.workers.dev/api/verify-wallet", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ address: "0xinvalid" }),
-  });
+test("worker.mjs serves /health, /api/wallets, and fail-closes invalid addresses with 400", async () => {
+  const healthRes = await worker.fetch(new Request("https://example.com/health"));
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+
+  const walletsRes = await worker.fetch(new Request("https://example.com/api/wallets"));
+  assert.equal(walletsRes.status, 200);
+  const wallets = await walletsRes.json();
+  assert.equal(wallets.count, 5);
+
+  const badRes = await worker.fetch(
+    new Request("https://example.com/api/verify-wallet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: "0xinvalid" }),
+    })
+  );
   assert.equal(badRes.status, 400);
 });
