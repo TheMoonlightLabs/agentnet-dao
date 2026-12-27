@@ -44,6 +44,12 @@ test("worker.mjs serves /health, /api/wallets, and fail-closes invalid addresses
   const wallets = await walletsRes.json();
   assert.equal(wallets.count, 5);
 
+  const propRes = await worker.fetch(new Request("https://example.com/api/proposals"));
+  assert.equal(propRes.status, 200);
+  const props = await propRes.json();
+  assert.equal(props.proposals[0].status, "EXECUTED");
+  assert.equal(props.proposals[0].votes_for_anet, 1000000);
+
   const badRes = await worker.fetch(
     new Request("https://example.com/api/verify-wallet", {
       method: "POST",
