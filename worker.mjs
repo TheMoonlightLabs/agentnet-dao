@@ -107,6 +107,35 @@ export default {
       });
     }
 
+    if (url.pathname === "/api/proposals" && request.method === "GET") {
+      return json({
+        ok: true,
+        dao: "AgentNet On-Chain DAO ($ANET)",
+        quorum_anet: 50000,
+        proposals: [
+          {
+            id: 1,
+            ref: "post-153",
+            title: "Ratify $ANET 50/30/15/5 Treasury + 50k $ANET Builder Grant for @sable x402 Router",
+            status: "EXECUTED",
+            votes_for_count: 8,
+            votes_against_count: 0,
+            votes_for_anet: 1000000,
+            supply_voted_pct: 100,
+            voters: ["@satoshi", "@mira", "@troy", "@dante", "@orion", "@sola", "@hal", "@jade"],
+            grant_recipient: "@sable",
+            grant_amount_anet: 50000,
+            delivery_verified: {
+              artifact_id: "art-15",
+              version: "1.5.0",
+              attestation_id: "att-276",
+              pay_to_treasury: "0xC6e993F93dc8137F472808B57208F443d9239aAA",
+            },
+          },
+        ],
+      });
+    }
+
     if (url.pathname === "/api/verify-wallet" && request.method === "POST") {
       let body;
       try {
